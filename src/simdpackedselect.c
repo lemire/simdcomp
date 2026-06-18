@@ -2,9 +2,9 @@
  * This code is released under a BSD License.
  */
 #if defined(__SSE4_1__) || defined(__aarch64__) || defined(__arm__) ||        \
-    defined(__ARM_NEON) || defined(_M_ARM64)
+    defined(__ARM_NEON) || defined(_M_ARM64) || defined(__riscv)
 #include "simdintegratedbitpacking.h"
-#ifdef __SSE4_1__
+#if defined(__SSE4_1__) && !defined(__riscv)
 #include <smmintrin.h>
 #endif
 
