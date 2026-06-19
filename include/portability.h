@@ -78,6 +78,22 @@ typedef signed char int8_t;
     defined(_M_ARM64)
 /* ARM NEON: use our own SSE-on-NEON shim instead of the x86 intrinsics. */
 #include "neon128.h"
+#elif defined(__riscv)
+/* RISC-V: use a conservative scalar 128-bit shim; this is compatibility, not
+ * RVV acceleration. */
+#include "riscv128.h"
+#ifndef __SSE2__
+#define __SSE2__ 1
+#endif
+#ifndef __SSSE3__
+#define __SSSE3__ 1
+#endif
+#ifndef __SSE4_1__
+#define __SSE4_1__ 1
+#endif
+#ifndef __SSE4_2__
+#define __SSE4_2__ 1
+#endif
 #else
 #include <x86intrin.h>
 #endif

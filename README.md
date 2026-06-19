@@ -13,7 +13,8 @@ This is significantly faster than generic codecs like gzip, LZO, Snappy or LZ4.
 On a Skylake Intel processor, it can decode integers at a rate 0.3 cycles per integer,
 which can easily translate into more than 8 decoded billions integers per second.
 
-It runs on both x86/x64 (SSE/AVX) and 64-bit ARM (NEON, e.g. Apple Silicon). See
+It runs on x86/x64 (SSE/AVX), 64-bit ARM (NEON, e.g. Apple Silicon), and
+RISC-V through a conservative scalar compatibility backend. See
 [Platforms](#platforms) below.
 
 This library is part of the [Awesome C](https://github.com/kozross/awesome-c) list of C resources.
@@ -39,6 +40,7 @@ Requirements
 
 - On x86/x64: your processor should support SSE4.1 (supported by most Intel and AMD processors released since 2008). The core bit-packing functions only require SSE2 (Pentium4 or better).
 - On ARM: an AArch64/ARM processor with NEON (e.g. Apple Silicon). The SSE intrinsics are mapped to NEON by our own self-contained shim (`include/neon128.h`); no third-party translation library is pulled in.
+- On RISC-V: the library builds through a small scalar 128-bit compatibility shim (`include/riscv128.h`). This preserves the existing API but does not provide RVV acceleration.
 - A C99 (or better) compiler, plus a C++17 compiler if you build the benchmarks.
 - CMake 3.14 or better.
 
@@ -47,7 +49,7 @@ For a plain C version that does not use SIMD instructions, see https://github.co
 Platforms
 ---------
 
-The library supports two SIMD backends behind the same API:
+The library supports three backends behind the same API:
 
 - **x86 / x64** — Intel/AMD SSE (with optional AVX2 and AVX-512 code paths,
   enabled automatically when you build with `-march=native` on a capable host).
@@ -57,10 +59,15 @@ The library supports two SIMD backends behind the same API:
   written directly against `<arm_neon.h>`; no third-party translation layer
   (such as sse2neon) is pulled in. The wider AVX2/AVX-512 paths are x86-only and
   are simply inactive on ARM.
+- **RISC-V** — the same 128-bit kernel sources build through a conservative
+  scalar compatibility shim in `include/riscv128.h`. This keeps the existing
+  `__m128i`-based API available on RISC-V without pulling in any x86 headers,
+  while leaving AVX2/AVX-512 inactive. It is a portability path, not an RVV
+  optimization backend.
 
-The public API is identical on both: it is selected automatically at compile
-time, so the same source (including the `__m128i`-based entry points) builds on
-either architecture.
+The public API is identical across these backends: it is selected automatically
+at compile time, so the same source (including the `__m128i`-based entry
+points) builds on each architecture.
 
 Usage
 -------

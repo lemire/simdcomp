@@ -16,6 +16,16 @@ option(SIMDCOMP_NATIVE
        "Tune for the building machine (-march=native); enables AVX2/AVX-512 on \
 capable x86 hosts" ON)
 
+string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" SIMDCOMP_SYSTEM_PROCESSOR_LOWER)
+set(SIMDCOMP_TARGET_IS_X86 FALSE)
+set(SIMDCOMP_TARGET_IS_RISCV FALSE)
+if(SIMDCOMP_SYSTEM_PROCESSOR_LOWER MATCHES "^(x86_64|amd64|i[3-6]86)$")
+  set(SIMDCOMP_TARGET_IS_X86 TRUE)
+elseif(SIMDCOMP_SYSTEM_PROCESSOR_LOWER MATCHES "^riscv")
+  set(SIMDCOMP_TARGET_IS_RISCV TRUE)
+  message(STATUS "RISC-V target detected; using scalar 128-bit compatibility shim")
+endif()
+
 # Default to an optimized build when the user did not pick one.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
@@ -55,14 +65,20 @@ set_target_properties(simdcomp PROPERTIES
   SOVERSION ${PROJECT_VERSION_MAJOR}
   POSITION_INDEPENDENT_CODE ON)
 
+if(SIMDCOMP_TARGET_IS_RISCV)
+  target_compile_definitions(simdcomp PRIVATE __riscv=1 __riscv_xlen=64)
+endif()
+
 # -march=native (when requested and supported by the compiler).
 include(CheckCCompilerFlag)
 set(SIMDCOMP_HAS_MARCH_NATIVE FALSE)
-if(SIMDCOMP_NATIVE)
+if(SIMDCOMP_NATIVE AND SIMDCOMP_TARGET_IS_X86)
   check_c_compiler_flag("-march=native" SIMDCOMP_HAS_MARCH_NATIVE)
   if(SIMDCOMP_HAS_MARCH_NATIVE)
     target_compile_options(simdcomp PRIVATE -march=native)
   endif()
+elseif(SIMDCOMP_NATIVE AND SIMDCOMP_TARGET_IS_RISCV)
+  message(STATUS "Skipping -march=native for RISC-V target")
 endif()
 
 # Warnings, mirroring the previous Makefile, on GCC/Clang only.
@@ -77,6 +93,12 @@ function(simdcomp_apply_native target)
   endif()
 endfunction()
 
+function(simdcomp_apply_riscv_defs target)
+  if(SIMDCOMP_TARGET_IS_RISCV)
+    target_compile_definitions(${target} PRIVATE __riscv=1 __riscv_xlen=64)
+  endif()
+endfunction()
+
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
@@ -86,11 +108,13 @@ if(SIMDCOMP_BUILD_TESTS)
   add_executable(unit tests/unit.c)
   target_link_libraries(unit PRIVATE simdcomp)
   simdcomp_apply_native(unit)
+  simdcomp_apply_riscv_defs(unit)
   add_test(NAME unit COMMAND unit)
 
   add_executable(unit_chars tests/unit_chars.c)
   target_link_libraries(unit_chars PRIVATE simdcomp)
   simdcomp_apply_native(unit_chars)
+  simdcomp_apply_riscv_defs(unit_chars)
   add_test(NAME unit_chars COMMAND unit_chars)
 endif()
 
@@ -101,6 +125,7 @@ if(SIMDCOMP_BUILD_EXAMPLES)
   add_executable(example example/example.c)
   target_link_libraries(example PRIVATE simdcomp)
   simdcomp_apply_native(example)
+  simdcomp_apply_riscv_defs(example)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -127,10 +152,12 @@ if(SIMDCOMP_BUILD_BENCHMARKS)
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON)
   simdcomp_apply_native(bitpackingbenchmark)
+  simdcomp_apply_riscv_defs(bitpackingbenchmark)
 
   add_executable(benchmark benchmarks/benchmark.c)
   target_link_libraries(benchmark PRIVATE simdcomp)
   simdcomp_apply_native(benchmark)
+  simdcomp_apply_riscv_defs(benchmark)
 endif()
 
 # ---------------------------------------------------------------------------

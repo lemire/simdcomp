@@ -3,7 +3,7 @@
  */
 
 #include "simdcomputil.h"
-#ifdef __SSE4_1__
+#if defined(__SSE4_1__) && !defined(__riscv)
 #include <smmintrin.h>
 #endif
 #include <assert.h>
